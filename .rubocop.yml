@@ -38,3 +38,6 @@ Metrics/BlockLength:
   Exclude:
     - spec/**/*
     - "*.gemspec"
+
+Naming/RescuedExceptionsVariableName:
+  PreferredName: error

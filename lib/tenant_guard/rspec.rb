@@ -17,7 +17,7 @@ module TenantGuard
         @violations.any?
       end
 
-      def does_not_match?(block)
+      def does_not_match?(block) # rubocop:disable Naming/PredicatePrefix -- RSpec matcher API
         !matches?(block)
       end
 

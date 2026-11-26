@@ -32,14 +32,14 @@ module TenantGuard
 
     # Runs the block without guarding, for intentional cross-tenant code
     # such as admin reports or data migrations.
-    def without_guard(&block)
-      Guard.without_guard(&block)
+    def without_guard(&)
+      Guard.without_guard(&)
     end
 
     # Runs the block and returns every violation raised by queries inside it,
     # without raising or logging. Used by the RSpec matcher.
-    def capture(&block)
-      Guard.capture(&block)
+    def capture(&)
+      Guard.capture(&)
     end
 
     # Subscribes to ActiveRecord SQL notifications. Call it from an

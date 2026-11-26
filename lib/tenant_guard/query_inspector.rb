@@ -47,13 +47,21 @@ module TenantGuard
       return [] if guarded.empty?
 
       unscoped = if statement.match?(/\AINSERT\b/i)
-                   insert_includes_tenant_column?(statement) ? [] : guarded
+                   unscoped_insert(statement, guarded)
                  else
-                   single_table = references.uniq { |reference| reference[:table] }.size == 1
-                   guarded.reject { |reference| scoped?(statement, reference, single_table) }
+                   unscoped_filters(statement, references, guarded)
                  end
 
       unscoped.map { |reference| reference[:table] }.uniq
+    end
+
+    def unscoped_insert(statement, guarded)
+      insert_includes_tenant_column?(statement) ? [] : guarded
+    end
+
+    def unscoped_filters(statement, references, guarded)
+      single_table = references.uniq { |reference| reference[:table] }.size == 1
+      guarded.reject { |reference| scoped?(statement, reference, single_table) }
     end
 
     def table_references(statement)
