@@ -31,7 +31,8 @@ module TenantGuard
 
       def failure_message_when_negated
         lines = @violations.map { |violation| "  - #{violation.message}" }
-        "expected every query to be scoped by tenant, but #{@violations.size} were not:\n#{lines.join("\n")}"
+        count = @violations.size == 1 ? "1 query was" : "#{@violations.size} queries were"
+        "expected every query to be scoped by tenant, but #{count} not:\n#{lines.join("\n")}"
       end
 
       def description

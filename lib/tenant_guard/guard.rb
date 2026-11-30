@@ -57,10 +57,12 @@ module TenantGuard
 
       private
 
+      # :off switches off raising and logging, but not capture, so the
+      # RSpec matcher keeps working whatever mode the app is in.
       def skip?(name)
-        Thread.current[DISABLED_KEY] ||
-          TenantGuard.configuration.mode == :off ||
-          IGNORED_QUERY_NAMES.include?(name.to_s)
+        return true if Thread.current[DISABLED_KEY] || IGNORED_QUERY_NAMES.include?(name.to_s)
+
+        TenantGuard.configuration.mode == :off && !Thread.current[CAPTURE_KEY]
       end
 
       def handle(violation)
