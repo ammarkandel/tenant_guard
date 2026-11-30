@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "set"
-
 module TenantGuard
   # Reads one SQL statement and reports the tenant tables it touches
   # without a tenant filter.
@@ -15,11 +13,6 @@ module TenantGuard
     TABLE_REFERENCE    = /\b(FROM|JOIN|UPDATE|INTO)\s+#{TABLE_NAME.source}/i
     LISTED_TABLE       = /\G\s*,\s*#{TABLE_NAME.source}/i
     INSERT_COLUMNS     = /\AINSERT\s+INTO\s+[a-z_][\w.]*\s*\(([^)]*)\)/i
-    OR_KEYWORD         = /\bOR\b/i
-
-    # Comments, string literals and PostgreSQL dollar-quoted strings, matched
-    # in one pass so that `--` inside a string is not taken for a comment.
-    NOISE = %r{/\*.*?\*/|--[^\n]*|'(?:[^']|'')*'|\$([a-z_]\w*|)\$.*?\$\1\$}mi
 
     RESERVED_WORDS = %w[
       where inner left right full outer cross join on using set values order group
@@ -35,7 +28,7 @@ module TenantGuard
     def inspect_sql(sql)
       return nil if sql.nil? || sql.empty?
 
-      statement = normalize(sql)
+      statement = SqlText.normalize(sql)
       return nil unless statement.match?(GUARDED_STATEMENTS)
 
       unscoped = unscoped_tables(statement)
@@ -57,9 +50,13 @@ module TenantGuard
       guarded    = references.select { |reference| configuration.guarded_table?(reference[:table]) }
       return [] if guarded.empty?
 
-      single_table = references.uniq { |reference| reference[:table] }.size == 1
+      single_table = single_table?(references)
       unscoped     = guarded.reject { |reference| scoped_reference?(statement, reference, single_table) }
       unscoped.map { |reference| reference[:table] }.uniq
+    end
+
+    def single_table?(references)
+      references.uniq { |reference| reference[:table] }.size == 1
     end
 
     # The target of an INSERT is scoped by its column list. Every other
@@ -118,32 +115,9 @@ module TenantGuard
     # `tenant_id = 1 OR id = 5` reads every tenant's row 5, while
     # `tenant_id = 1 AND (id = 5 OR id = 6)` is still scoped.
     def filter_applies?(statement, pattern)
-      or_groups = groups_with_or(statement)
-
       statement.to_enum(:scan, pattern).map { Regexp.last_match }.any? do |match|
-        enclosing = enclosing_groups(statement, match.begin(0))
-        (enclosing + [nil]).none? { |group| or_groups.include?(group) }
+        !SqlText.inside_or?(statement, match.begin(0))
       end
-    end
-
-    # Returns the opening positions of the parentheses that contain an OR
-    # directly (not inside a nested pair). nil stands for the top level.
-    def groups_with_or(statement)
-      statement.to_enum(:scan, OR_KEYWORD).map { Regexp.last_match.begin(0) }.to_set do |position|
-        enclosing_groups(statement, position).last
-      end
-    end
-
-    def enclosing_groups(statement, position)
-      stack = []
-      statement[0, position].each_char.with_index do |char, index|
-        if char == "("
-          stack.push(index)
-        elsif char == ")"
-          stack.pop
-        end
-      end
-      stack
     end
 
     def insert_includes_tenant_column?(statement)
@@ -151,16 +125,6 @@ module TenantGuard
       return false unless columns
 
       columns.split(",").map { |column| column.strip.downcase }.include?(tenant_column.downcase)
-    end
-
-    # Removes comments, string literals and identifier quotes so that the
-    # patterns above only see SQL structure.
-    def normalize(sql)
-      sql
-        .gsub(NOISE) { |token| token.start_with?("/*", "--") ? " " : "?" }
-        .delete("\"`")
-        .gsub(/\s+/, " ")
-        .strip
     end
   end
 end
