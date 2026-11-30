@@ -90,6 +90,39 @@ RSpec.describe TenantGuard::QueryInspector do
       expect(violation_for(sql)).not_to be_nil
     end
 
+    it "flags a tenant filter that an OR can bypass" do
+      sql = 'SELECT "contacts".* FROM "contacts" WHERE ("contacts"."tenant_id" = $1 OR "contacts"."id" = $2)'
+
+      expect(violation_for(sql)).not_to be_nil
+    end
+
+    it "allows an OR that sits next to the tenant filter, not around it" do
+      sql = <<~SQL
+        SELECT "contacts".* FROM "contacts"
+        WHERE "contacts"."tenant_id" = $1 AND ("contacts"."name" = $2 OR "contacts"."phone" = $3)
+      SQL
+
+      expect(violation_for(sql)).to be_nil
+    end
+
+    it "flags every table in a comma-separated FROM list" do
+      expect(violation_for("SELECT * FROM contacts, messages WHERE contacts.tenant_id = 1").tables).to eq(["messages"])
+    end
+
+    it "checks a statement wrapped in parentheses" do
+      expect(violation_for('(SELECT "contacts".* FROM "contacts")')).not_to be_nil
+    end
+
+    it "does not take -- inside a string for a comment" do
+      sql = "SELECT * FROM contacts WHERE contacts.note = '--' AND contacts.tenant_id = 1"
+
+      expect(violation_for(sql)).to be_nil
+    end
+
+    it "is not fooled by the tenant filter inside a dollar-quoted string" do
+      expect(violation_for("SELECT * FROM contacts WHERE note = $$contacts.tenant_id = 1$$")).not_to be_nil
+    end
+
     it "handles schema-qualified table names" do
       expect(violation_for('SELECT * FROM "public"."contacts"')&.tables).to eq(["contacts"])
     end
@@ -120,6 +153,12 @@ RSpec.describe TenantGuard::QueryInspector do
 
     it "flags an insert without the tenant column" do
       expect(violation_for('INSERT INTO "contacts" ("name") VALUES ($1)')).not_to be_nil
+    end
+
+    it "checks the source table of INSERT ... SELECT" do
+      sql = 'INSERT INTO "messages" ("body", "tenant_id") SELECT "contacts"."name", 1 FROM "contacts"'
+
+      expect(violation_for(sql).tables).to eq(["contacts"])
     end
   end
 

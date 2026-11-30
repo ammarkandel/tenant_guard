@@ -4,6 +4,7 @@ require_relative "tenant_guard/version"
 require_relative "tenant_guard/errors"
 require_relative "tenant_guard/configuration"
 require_relative "tenant_guard/violation"
+require_relative "tenant_guard/sql_text"
 require_relative "tenant_guard/query_inspector"
 require_relative "tenant_guard/guard"
 

@@ -29,7 +29,7 @@ gem "tenant_guard", group: %i[development test]
 
 ```ruby
 # config/initializers/tenant_guard.rb
-if Rails.env.local?
+if Rails.env.development? || Rails.env.test?
   TenantGuard.configure do |config|
     config.tenant_column  = :tenant_id                # or :account_id
     config.tenant_tables  = %w[contacts messages conversations]
@@ -77,7 +77,7 @@ end
 When it fails, the message lists every unscoped query:
 
 ```
-expected every query to be scoped by tenant, but 1 were not:
+expected every query to be scoped by tenant, but 1 query was not:
   - Query on contacts is not scoped by tenant_id: SELECT "contacts".* FROM "contacts" WHERE ...
 ```
 
@@ -87,9 +87,12 @@ expected every query to be scoped by tenant, but 1 were not:
 |-----------|-----------|
 | `SELECT`, `UPDATE`, `DELETE` | every tenant table (or its alias) has `tenant_id = ...` or `tenant_id IN (...)` |
 | `INSERT` | the column list includes `tenant_id` |
+| `INSERT ... SELECT` | the column list includes `tenant_id` and every tenant table in the `SELECT` is filtered |
 | `BEGIN`, `SAVEPOINT`, DDL, schema queries | always ignored |
 
 `tenant_id != 1` or `tenant_id > 0` does **not** count: those still read across tenants.
+A filter inside an `OR` does not count either: `tenant_id = 1 OR id = 5` reads row 5 of every
+tenant. Keep the tenant filter outside the `OR`: `tenant_id = 1 AND (id = 5 OR id = 6)`.
 A `JOIN` on a tenant table needs its own filter, for example
 `ON messages.tenant_id = contacts.tenant_id`.
 
@@ -102,6 +105,11 @@ and checks that each tenant table is filtered by the tenant column.
 Known limits in 0.1:
 
 - Subqueries are checked as part of the whole statement, not one by one.
+- An `OR` whose branches each repeat the tenant filter is still flagged. ActiveRecord's `.or`
+  already moves shared conditions outside the `OR`, so this mostly affects raw SQL.
+- The check runs when ActiveRecord reports the query, after it ran. In `:raise` mode an
+  unscoped `UPDATE` or `DELETE` has already hit the database, so use it in development and
+  test, where test transactions roll the change back.
 - Raw SQL with unusual formatting may produce false positives. Use `ignored_tables` or
   `without_guard` for those spots.
 - Schema-based tenancy (ros-apartment) isolates data in a different way and is not covered yet.
