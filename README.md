@@ -74,6 +74,9 @@ it "only searches the current tenant's contacts" do
 end
 ```
 
+The matcher works in every mode, including `:off`, so you can keep the runtime guard off
+and still assert isolation in specific specs.
+
 When it fails, the message lists every unscoped query:
 
 ```
@@ -86,10 +89,11 @@ expected every query to be scoped by tenant, but 1 were not:
 | Statement | Safe when |
 |-----------|-----------|
 | `SELECT`, `UPDATE`, `DELETE` | every tenant table (or its alias) has `tenant_id = ...` or `tenant_id IN (...)` |
-| `INSERT` | the column list includes `tenant_id` |
+| `INSERT` | the column list includes `tenant_id` (and, for `INSERT ... SELECT`, the `SELECT` is scoped) |
 | `BEGIN`, `SAVEPOINT`, DDL, schema queries | always ignored |
 
 `tenant_id != 1` or `tenant_id > 0` does **not** count: those still read across tenants.
+Neither does `UPDATE ... SET tenant_id = 5`: assigning the column is not filtering by it.
 A `JOIN` on a tenant table needs its own filter, for example
 `ON messages.tenant_id = contacts.tenant_id`.
 

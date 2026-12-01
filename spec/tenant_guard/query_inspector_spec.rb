@@ -90,6 +90,20 @@ RSpec.describe TenantGuard::QueryInspector do
       expect(violation_for(sql)).not_to be_nil
     end
 
+    it "reads a string literal that contains comment markers as a string" do
+      sql = %q(SELECT * FROM "contacts" WHERE "contacts"."name" = 'a--b' AND "contacts"."tenant_id" = 1)
+
+      expect(violation_for(sql)).to be_nil
+    end
+
+    it "does not treat FOR UPDATE as a table" do
+      expect(violation_for("SELECT * FROM contacts WHERE tenant_id = 1 FOR UPDATE SKIP LOCKED")).to be_nil
+    end
+
+    it "checks every table in a comma-separated FROM list" do
+      expect(violation_for("SELECT * FROM contacts c, messages m WHERE c.tenant_id = 1")&.tables).to eq(["messages"])
+    end
+
     it "handles schema-qualified table names" do
       expect(violation_for('SELECT * FROM "public"."contacts"')&.tables).to eq(["contacts"])
     end
@@ -106,6 +120,12 @@ RSpec.describe TenantGuard::QueryInspector do
       expect(violation_for(sql)).to be_nil
     end
 
+    it "does not treat assigning the tenant column in SET as a filter" do
+      sql = 'UPDATE "contacts" SET "tenant_id" = 5 WHERE "contacts"."id" = $1'
+
+      expect(violation_for(sql)&.tables).to eq(["contacts"])
+    end
+
     it "flags an unscoped delete" do
       expect(violation_for('DELETE FROM "messages" WHERE "messages"."id" = $1')).not_to be_nil
     end
@@ -120,6 +140,19 @@ RSpec.describe TenantGuard::QueryInspector do
 
     it "flags an insert without the tenant column" do
       expect(violation_for('INSERT INTO "contacts" ("name") VALUES ($1)')).not_to be_nil
+    end
+
+    it "allows an upsert that sets the tenant column" do
+      sql = 'INSERT INTO "contacts" ("name", "tenant_id") VALUES ($1, $2) ' \
+            'ON CONFLICT ("id") DO UPDATE SET "name" = excluded."name"'
+
+      expect(violation_for(sql)).to be_nil
+    end
+
+    it "flags an INSERT ... SELECT that reads another tenant table unscoped" do
+      sql = 'INSERT INTO "messages" ("body", "tenant_id") SELECT "body", "tenant_id" FROM "contacts"'
+
+      expect(violation_for(sql)&.tables).to eq(["contacts"])
     end
   end
 

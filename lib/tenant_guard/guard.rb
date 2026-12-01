@@ -57,10 +57,12 @@ module TenantGuard
 
       private
 
+      # `capture` is an explicit request (the RSpec matcher), so it still
+      # collects violations when the configured mode is :off.
       def skip?(name)
-        Thread.current[DISABLED_KEY] ||
-          TenantGuard.configuration.mode == :off ||
-          IGNORED_QUERY_NAMES.include?(name.to_s)
+        return true if Thread.current[DISABLED_KEY] || IGNORED_QUERY_NAMES.include?(name.to_s)
+
+        TenantGuard.configuration.mode == :off && !Thread.current[CAPTURE_KEY]
       end
 
       def handle(violation)
