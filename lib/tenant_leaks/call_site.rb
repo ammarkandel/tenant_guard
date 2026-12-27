@@ -8,7 +8,8 @@ module TenantLeaks
   class CallSite
     LIBRARY      = %r{/gems/|\A<internal:|\A#{Regexp.escape(RbConfig::CONFIG['rubylibdir'])}/}
     OWN_CODE     = "#{File.expand_path('..', __dir__)}/".freeze
-    ASSOCIATIONS = "/active_record/associations"
+    ASSOCIATIONS = "/active_record/associations/"
+    PERSISTENCE  = "/active_record/persistence.rb"
 
     def self.current
       new(caller_locations(2))
@@ -29,6 +30,11 @@ module TenantLeaks
     # that contact came from a query that was checked.
     def association?
       @library.any? { |frame| frame.path.include?(ASSOCIATIONS) }
+    end
+
+    # record.reload reads the row of a record that is already loaded.
+    def reload?
+      @library.any? { |frame| frame.path.end_with?(PERSISTENCE) && frame.base_label == "reload" }
     end
 
     private

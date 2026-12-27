@@ -93,7 +93,7 @@ module TenantLeaks
         return true if TenantLeaks.configuration.ignored_path?(site.to_s)
         return false if violation.wrong_tenant?
 
-        record_write?(violation, name) || (site.association? && !shared_owner?(violation, connection))
+        record_write?(violation, name) || site.reload? || (site.association? && !shared_owner?(violation, connection))
       end
 
       def shared_owner?(violation, connection)

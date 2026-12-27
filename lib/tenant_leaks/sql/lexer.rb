@@ -95,7 +95,7 @@ module TenantLeaks
 
       def bind
         return Token.new(:bind, @scanner[1].to_i - 1) if @scanner.scan(/\$(\d+)/)
-        return unless @scanner.scan(/\?/)
+        return unless @scanner.scan("?")
 
         Token.new(:bind, (@binds += 1) - 1)
       end
