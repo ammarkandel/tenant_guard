@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require "tenant_guard"
+require "tenant_leaks"
 
-module TenantGuard
+module TenantLeaks
   # RSpec integration.
   #
-  #   require "tenant_guard/rspec"
+  #   require "tenant_leaks/rspec"
   #
   #   it "only reads the current tenant's contacts" do
   #     expect { ContactsQuery.new(account).call.to_a }.not_to leak_across_tenants
@@ -13,7 +13,7 @@ module TenantGuard
   module RSpecMatchers
     class LeakAcrossTenants
       def matches?(block)
-        @violations = TenantGuard.capture(&block)
+        @violations = TenantLeaks.capture(&block)
         @violations.any?
       end
 
@@ -31,7 +31,8 @@ module TenantGuard
 
       def failure_message_when_negated
         lines = @violations.map { |violation| "  - #{violation.message}" }
-        "expected every query to be scoped by tenant, but #{@violations.size} were not:\n#{lines.join("\n")}"
+        count = @violations.size == 1 ? "1 query was" : "#{@violations.size} queries were"
+        "expected every query to be scoped by tenant, but #{count} not:\n#{lines.join("\n")}"
       end
 
       def description
@@ -45,4 +46,4 @@ module TenantGuard
   end
 end
 
-RSpec.configure { |config| config.include TenantGuard::RSpecMatchers } if defined?(RSpec) && RSpec.respond_to?(:configure)
+RSpec.configure { |config| config.include TenantLeaks::RSpecMatchers } if defined?(RSpec) && RSpec.respond_to?(:configure)

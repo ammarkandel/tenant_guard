@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require "tenant_guard"
-require "tenant_guard/rspec"
+require "tenant_leaks"
+require "tenant_leaks/rspec"
 
 RSpec.configure do |config|
   config.expect_with :rspec do |expectations|
@@ -13,10 +13,10 @@ RSpec.configure do |config|
   Kernel.srand config.seed
 
   config.before do
-    TenantGuard.reset_configuration!
-    TenantGuard.configure do |tenant_guard|
-      tenant_guard.tenant_tables = %w[contacts messages]
-      tenant_guard.logger = nil
+    TenantLeaks.reset_configuration!
+    TenantLeaks.configure do |tenant_leaks|
+      tenant_leaks.tenant_tables = %w[contacts messages]
+      tenant_leaks.logger = nil
     end
   end
 end
